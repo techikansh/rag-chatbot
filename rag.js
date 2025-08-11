@@ -2,7 +2,6 @@
 // Usage: node rag.js "Your question"
 
 import fs from "fs";
-import path from "path";
 import * as math from "mathjs";
 import dotenv from "dotenv";
 import OpenAI from "openai";
@@ -32,8 +31,6 @@ const openrouter = new OpenAI({
 });
 
 // models
-// const EMBEDDING_MODEL = "text-embedding-3-small";
-const EMBEDDING_MODEL = "text-embedding-ada-002";
 const CHAT_MODEL = "openai/gpt-5-nano";
 
 // ---------- helpers ----------
