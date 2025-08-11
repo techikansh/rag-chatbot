@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harry Potter RAG Chatbot</title>
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      /* css init */
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+      img, svg, video { display: block; max-width: 100%; }
+      button, input, textarea { font: inherit; color: inherit; }
+      :root {
+        --bg-1: #0f172a; /* slate-900 */
+        --bg-2: #0b1023;
+        --panel: rgba(255,255,255,0.06);
+        --panel-2: rgba(255,255,255,0.08);
+        --text: #e5e7eb; /* gray-200 */
+        --muted: #a3a3a3;
+        --accent-1: #8b5cf6; /* violet-500 */
+        --accent-2: #06b6d4; /* cyan-500 */
+        --accent-3: #f97316; /* orange-500 */
+        --ring: rgba(139,92,246,0.5);
+        --success: #22c55e;
+        --danger: #ef4444;
+      }
+
+      body {
+        background:
+          radial-gradient(1200px 600px at 10% -10%, rgba(139,92,246,0.25), transparent 60%),
+          radial-gradient(900px 500px at 110% 10%, rgba(6,182,212,0.25), transparent 60%),
+          linear-gradient(180deg, var(--bg-2), var(--bg-1));
+        color: var(--text);
+        display: grid;
+        place-items: center;
+      }
+
+      .app {
+        width: min(1100px, 96vw);
+        height: min(92vh, 980px);
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 14px;
+        padding: 18px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04));
+        box-shadow: 0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+        backdrop-filter: blur(10px);
+      }
+
+      .app-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .logo {
+        width: 42px; height: 42px; border-radius: 12px;
+        background: conic-gradient(from 210deg, var(--accent-1), var(--accent-2), var(--accent-3), var(--accent-1));
+        box-shadow: inset 0 0 20px rgba(255,255,255,0.3), 0 10px 20px rgba(0,0,0,0.35);
+      }
+      .title {
+        font-weight: 800; letter-spacing: 0.2px; line-height: 1.1; font-size: 20px;
+        background: linear-gradient(90deg, #fff, #dbeafe 30%, #e9d5ff 60%, #fee2e2);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .subtitle { color: var(--muted); font-size: 14px; }
+
+      .tips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        padding: 8px 12px; border-radius: 999px; cursor: pointer; user-select: none;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.1);
+        transition: 160ms ease-in-out;
+      }
+      .chip:hover { background: rgba(255,255,255,0.1); transform: translateY(-1px); }
+
+      .chat {
+        background: rgba(0,0,0,0.25);
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 14px;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: 1fr;
+      }
+      .messages {
+        overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 12px;
+      }
+      .msg {
+        display: flex; gap: 10px; align-items: flex-start;
+        max-width: 85%;
+        animation: fadeIn 200ms ease-out;
+      }
+      .msg.user { margin-left: auto; flex-direction: row-reverse; }
+      .avatar {
+        width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+        background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+        box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+      }
+      .avatar.bot { background: linear-gradient(135deg, #111827, #1f2937); border: 1px solid rgba(255,255,255,0.08); }
+      .bubble {
+        padding: 12px 14px; border-radius: 14px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word;
+        background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      }
+      .user .bubble { background: linear-gradient(135deg, rgba(139,92,246,0.15), rgba(6,182,212,0.15)); }
+      .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: translateY(0);} }
+
+      .composer {
+        display: grid; grid-template-columns: 1fr auto; gap: 10px;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.12);
+        border-radius: 14px; padding: 10px;
+      }
+      .input {
+        resize: none; background: transparent; border: 0; outline: none; color: var(--text);
+        padding: 10px 12px; max-height: 160px; min-height: 24px; overflow-y: auto;
+      }
+      .actions { display: flex; align-items: flex-end; gap: 8px; }
+      .btn {
+        padding: 10px 14px; border: 0; border-radius: 12px; cursor: pointer;
+        background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); color: white; font-weight: 600;
+        box-shadow: 0 8px 18px rgba(8,145,178,0.35);
+        transition: transform 120ms ease;
+      }
+      .btn:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+      .btn:hover:not(:disabled) { transform: translateY(-1px); }
+
+      .spinner {
+        width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.35); border-top-color: white; border-radius: 999px;
+        animation: spin 0.9s linear infinite; display: none;
+      }
+      .spinner.show { display: inline-block; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      .footer { display: flex; gap: 10px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+      .pill { padding: 6px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; }
+
+      /* scrollbars */
+      .messages::-webkit-scrollbar, .input::-webkit-scrollbar { width: 10px; }
+      .messages::-webkit-scrollbar-thumb, .input::-webkit-scrollbar-thumb {
+        background: linear-gradient(135deg, rgba(139,92,246,0.35), rgba(6,182,212,0.35)); border-radius: 10px;
+      }
+
+      @media (max-width: 640px) {
+        .app { height: 100dvh; width: 100vw; border-radius: 0; padding: 14px; }
+        .msg { max-width: 92%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="app-header">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <div class="title">Harry Potter RAG Chatbot</div>
+            <div class="subtitle">Ask anything about Philosopher's Stone. Answers cite retrieved chunks.</div>
+          </div>
+        </div>
+        <div class="tips" id="tips"></div>
+      </div>
+
+      <div class="chat">
+        <div class="messages" id="messages"></div>
+      </div>
+
+      <form class="composer" id="composer">
+        <textarea id="input" class="input" rows="1" placeholder="Ask about the book… (Shift+Enter for newline)"></textarea>
+        <div class="actions">
+          <div class="spinner" id="spinner" aria-hidden="true"></div>
+          <button class="btn" id="send" type="submit">Send</button>
+        </div>
+      </form>
+
+      <div class="footer">
+        <div>Built with Retrieval-Augmented Generation over book chunks.</div>
+        <div class="pill">Server: <span id="status">checking…</span></div>
+      </div>
+    </div>
+
+    <script>
+      const elMessages = document.getElementById('messages');
+      const elInput = document.getElementById('input');
+      const elForm = document.getElementById('composer');
+      const elSend = document.getElementById('send');
+      const elSpinner = document.getElementById('spinner');
+      const elStatus = document.getElementById('status');
+      const elTips = document.getElementById('tips');
+
+      const suggestions = [
+        'Who is Albus Dumbledore?',
+        'Describe the Sorting Hat ceremony.',
+        'What is a Muggle?',
+        'Who is Hagrid and what does he do?',
+        'How does Harry first learn he is a wizard?'
+      ];
+
+      function setStatus(text, ok = true) {
+        elStatus.textContent = text;
+        elStatus.style.color = ok ? 'var(--success)' : 'var(--danger)';
+      }
+
+      async function checkHealth() {
+        try {
+          const r = await fetch('/health');
+          if (!r.ok) throw new Error('bad');
+          const j = await r.json();
+          setStatus(j.ok ? 'online' : 'degraded', j.ok);
+        } catch (e) {
+          setStatus('offline', false);
+        }
+      }
+      checkHealth();
+
+      function addMessage(role, content) {
+        const msg = document.createElement('div');
+        msg.className = 'msg ' + role;
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar ' + (role === 'bot' ? 'bot' : '');
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        bubble.textContent = content;
+        msg.appendChild(avatar);
+        msg.appendChild(bubble);
+        elMessages.appendChild(msg);
+        elMessages.scrollTop = elMessages.scrollHeight;
+      }
+
+      function setLoading(isLoading) {
+        elSend.disabled = isLoading;
+        elSpinner.classList.toggle('show', isLoading);
+      }
+
+      function autoResizeTextarea() {
+        elInput.style.height = 'auto';
+        elInput.style.height = Math.min(160, elInput.scrollHeight) + 'px';
+      }
+      elInput.addEventListener('input', autoResizeTextarea);
+
+      elInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          elForm.requestSubmit();
+        }
+      });
+
+      elForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const question = elInput.value.trim();
+        if (!question) return;
+        addMessage('user', question);
+        elInput.value = '';
+        autoResizeTextarea();
+        setLoading(true);
+        try {
+          const resp = await fetch('/api/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question })
+          });
+          if (!resp.ok) {
+            const txt = await resp.text();
+            throw new Error(txt || 'Request failed');
+          }
+          const data = await resp.json();
+          // Render terminal-like output with Top passages then Answer
+          let content = '';
+          if (Array.isArray(data.hits) && data.hits.length > 0) {
+            const lines = ['Top passages:', ''];
+            for (const h of data.hits) {
+              const idx = typeof h.index === 'number' ? h.index : data.hits.indexOf(h) + 1;
+              const score = typeof h.score === 'number' && Number.isFinite(h.score)
+                ? h.score.toFixed(3)
+                : String(h.score ?? '');
+              const snippet = (h.text || '').length > 300 ? (h.text.slice(0, 300) + '…') : (h.text || '');
+              lines.push(`[${idx}] score=${score}`);
+              lines.push(snippet);
+              lines.push('');
+            }
+            lines.push('Answer:', '');
+            lines.push(data.answer || 'No answer.');
+            content = lines.join('\n');
+          } else {
+            content = data.answer || 'No answer.';
+          }
+          addMessage('bot', content);
+        } catch (err) {
+          addMessage('bot', 'Error: ' + (err?.message || 'Something went wrong'));
+        } finally {
+          setLoading(false);
+        }
+      });
+
+      // seed tips
+      for (const s of suggestions) {
+        const c = document.createElement('div');
+        c.className = 'chip';
+        c.textContent = s;
+        c.addEventListener('click', () => {
+          elInput.value = s;
+          autoResizeTextarea();
+          elForm.requestSubmit();
+        });
+        elTips.appendChild(c);
+      }
+
+      // greeting
+      addMessage('bot', 'Hello! Ask me anything about Harry Potter and the Philosopher\'s Stone. I\'ll answer using retrieved context from the book and cite chunks like [1], [2].');
+    </script>
+  </body>
+  </html>
+
